@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>ATR 移動停利與計算工具</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: #f0f2f5; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 450px; margin-bottom: 20px; }
+        h2 { color: #1a73e8; text-align: center; margin-top: 0; border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; }
+        h3 { color: #5f6368; font-size: 16px; margin-bottom: 15px; }
+        .input-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #3c4043; font-size: 14px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #dadce0; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        .btn-apply { background-color: #1a73e8; color: white; border: none; padding: 10px; width: 100%; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .btn-apply:hover { background-color: #174ea6; }
+        .result-box { margin-top: 15px; padding: 15px; background: #f8f9fa; border-left: 5px solid #1a73e8; border-radius: 4px; }
+        .stop-price { font-size: 28px; color: #d93025; font-weight: bold; display: block; margin-top: 5px; }
+        .info-text { font-size: 12px; color: #70757a; margin-top: 8px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <!-- 第一部分：ATR (TR) 計算助手 -->
+    <div class="card">
+        <h2>1. ATR 計算助手</h2>
+        <h3>依據來源公式計算當日真實波幅 (TR)</h3>
+        <div class="input-group">
+            <label>今日最高價 (High)</label>
+            <input type="number" id="dayHigh" placeholder="請輸入數值" oninput="calcTR()">
+        </div>
+        <div class="input-group">
+            <label>今日最低價 (Low)</label>
+            <input type="number" id="dayLow" placeholder="請輸入數值" oninput="calcTR()">
+        </div>
+        <div class="input-group">
+            <label>昨日收盤價 (Prev Close)</label>
+            <input type="number" id="prevClose" placeholder="請輸入數值" oninput="calcTR()">
+        </div>
+        <div class="result-box">
+            <label>當日 TR 值：<span id="trResult" style="font-weight:bold; color:#1a73e8;">--</span></label>
+            <div class="info-text">※ TR 為 (H-L)、(H-PC)、(L-PC) 三者之最大值，已考慮跳空情況 [1]。</div>
+            <button class="btn-apply" onclick="applyTR()">將此數值套用到下方計算</button>
+        </div>
+    </div>
+
+    <!-- 第二部分：移動停利計算機 -->
+    <div class="card">
+        <h2>2. 移動停利計算</h2>
+        <div class="input-group">
+            <label>最新最高價 (H)</label>
+            <input type="number" id="highPrice" placeholder="例如：220" oninput="calcStop()">
+        </div>
+        <div class="input-group">
+            <label>ATR 值 (建議取 14 或 20 日平均)</label>
+            <input type="number" id="atrValue" placeholder="例如：5" oninput="calcStop()">
+        </div>
+        <div class="input-group">
+            <label>股票特性 (風險倍數)</label>
+            <select id="multiplier" onchange="calcStop()">
+                <option value="3">活潑標股 (3倍 ATR) [3]</option>
+                <option value="2" selected>穩定股票 (2倍 ATR) [2]</option>
+                <option value="1.5">融資暴增/需縮緊 (1.5倍 ATR) [4]</option>
+            </select>
+        </div>
+        <div class="result-box" style="background-color: #fff4f4; border-left-color: #d93025;">
+            <label>您的「安全踏板」位置：</label>
+            <span class="stop-price" id="stopPrice">--</span>
+            <div class="info-text">
+                <strong>操作守則：</strong><br>
+                1. 股價創高時，才更新踏板位置 [2]。<br>
+                2. <strong>極輪效應：</strong>踏板只能上移，不能下修 [5]。<br>
+                3. 碰到踏板時，請果斷出場，不要猶豫 [4]。
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 計算當日 TR
+        function calcTR() {
+            const h = parseFloat(document.getElementById('dayHigh').value);
+            const l = parseFloat(document.getElementById('dayLow').value);
+            const pc = parseFloat(document.getElementById('prevClose').value);
+
+            if (!isNaN(h) && !isNaN(l) && !isNaN(pc)) {
+                // TR 公式 [1]
+                const tr = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+                document.getElementById('trResult').textContent = tr.toFixed(2);
+            }
+        }
+
+        // 套用 TR 到 ATR 輸入框
+        function applyTR() {
+            const tr = document.getElementById('trResult').textContent;
+            if (tr !== "--") {
+                document.getElementById('atrValue').value = tr;
+                calcStop();
+            }
+        }
+
+        // 計算移動停利點
+        function calcStop() {
+            const high = parseFloat(document.getElementById('highPrice').value);
+            const atr = parseFloat(document.getElementById('atrValue').value);
+            const mult = parseFloat(document.getElementById('multiplier').value);
+
+            if (!isNaN(high) && !isNaN(atr)) {
+                // 移動停利公式：最高價 - (ATR * 倍數) [2]
+                const stop = high - (atr * mult);
+                document.getElementById('stopPrice').textContent = stop.toFixed(2);
+            } else {
+                document.getElementById('stopPrice').textContent = "--";
+            }
+        }
+    </script>
+
+</body>
+</html>
